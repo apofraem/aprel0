@@ -1,276 +1,51 @@
-const toast = document.querySelector('#toast');
-let toastTimer;
-
-function showToast(message) {
-  if (!toast) return;
-  toast.textContent = message;
-  toast.classList.add('show');
-  clearTimeout(toastTimer);
-  toastTimer = setTimeout(() => toast.classList.remove('show'), 2800);
-}
-
-function readStore(key, fallback) {
-  try { return JSON.parse(localStorage.getItem(key)) ?? fallback; } catch { return fallback; }
-}
-function writeStore(key, value) {
-  try { localStorage.setItem(key, JSON.stringify(value)); } catch { /* Storage may be disabled. */ }
-}
-
-const curriculum = {
-  es: {
-    name: 'Bahasa Spanyol', native: 'Español', flag: '🇪🇸', level: 'A1–A2', accent: 'es',
-    lessons: [
-      { unit: '01 · Fondasi', title: 'Salam & perkenalan', time: '10 menit', category: 'Kosakata', words: [['hola','halo','OH-la'],['buenos días','selamat pagi','BWE-nos DEE-as'],['buenas tardes','selamat sore','BWE-nas TAR-des'],['¿cómo te llamas?','siapa namamu?','KO-mo te YA-mas'],['me llamo…','nama saya…','me YA-mo'],['mucho gusto','senang bertemu','MOO-cho GOOS-to']], grammar: 'Kata tanya ¿cómo? berarti “bagaimana/apa” dalam pertanyaan nama. Gunakan me llamo + nama untuk memperkenalkan diri.', example: '— ¡Hola! ¿Cómo te llamas?\n— Me llamo Ana. ¡Mucho gusto!', question: 'Apa arti “Me llamo Carlos”?', options: ['Nama saya Carlos','Saya tinggal di Carlos','Saya suka Carlos'], answer: 0 },
-      { unit: '01 · Fondasi', title: 'Bunyi & alfabet', time: '12 menit', category: 'Pelafalan', words: [['a, e, i, o, u','vokal selalu berbunyi jelas','a, e, i, o, u'],['h','tidak dilafalkan','huruf senyap'],['ñ','seperti “ny”','NY'],['j','seperti h yang kuat','kh'],['ll','sering terdengar seperti y','Y'],['gracias','terima kasih','GRA-syas']], grammar: 'Vokal Spanyol konsisten: a (ah), e (eh), i (i), o (oh), u (u). Huruf h senyap: hola dibaca “ola”.', example: 'España → es-PA-nya · gracias → GRA-syas · hola → O-la', question: 'Bagaimana membaca huruf ñ?', options: ['Seperti “ny”','Seperti “ng”','Tidak dibunyikan'], answer: 0 },
-      { unit: '02 · Percakapan', title: 'Angka, hari & waktu', time: '12 menit', category: 'Kosakata', words: [['uno, dos, tres','satu, dua, tiga','OO-no, dos, tres'],['cuatro, cinco','empat, lima','KWA-tro, SEEN-ko'],['hoy / mañana','hari ini / besok','oy / ma-NYA-na'],['lunes','Senin','LOO-nes'],['¿qué hora es?','jam berapa?','ke O-ra es'],['a las dos','pukul dua','a las dos']], grammar: 'Untuk menyebut waktu gunakan ¿Qué hora es? (jam berapa?) dan Son las + jam. Pukul satu: Es la una.', example: '— ¿Qué hora es?\n— Son las dos. (Pukul dua.)', question: 'Bagaimana mengatakan “hari ini”?', options: ['mañana','hoy','lunes'], answer: 1 },
-      { unit: '02 · Percakapan', title: 'Pesan makanan', time: '15 menit', category: 'Percakapan', words: [['quisiera…','saya ingin… (sopan)','kee-sye-ra'],['agua','air','A-gwa'],['el menú','menu','el me-NOO'],['la cuenta','tagihan','la KWEN-ta'],['por favor','tolong','por fa-VOR'],['está delicioso','ini lezat','es-TA de-lee-SYO-so']], grammar: 'Quisiera + benda adalah cara sopan memesan. Gunakan por favor untuk “tolong” dan gracias untuk “terima kasih”.', example: 'Quisiera un café y agua, por favor.\n(Saya ingin kopi dan air, tolong.)', question: 'Ungkapan sopan untuk “saya ingin…” adalah…', options: ['Tengo…','Quisiera…','Soy…'], answer: 1 },
-      { unit: '03 · Tata bahasa', title: 'Ser & estar: kata “to be”', time: '16 menit', category: 'Tata bahasa', words: [['soy','saya adalah (ser)','soy'],['estoy','saya sedang/berada (estar)','es-TOY'],['es','dia/itu adalah','es'],['está','dia/itu berada','es-TA'],['feliz','senang','fe-LEES'],['en Madrid','di Madrid','en ma-DRID']], grammar: 'Ser untuk identitas dan sifat yang relatif tetap (Soy estudiante). Estar untuk lokasi dan keadaan sementara (Estoy en casa, Estoy feliz).', example: 'Soy de Indonesia. (Saya berasal dari Indonesia.)\nEstoy en Madrid. (Saya sedang di Madrid.)', question: 'Kata kerja mana untuk menyatakan lokasi saat ini?', options: ['ser','estar','tener'], answer: 1 },
-      { unit: '04 · Berani bicara', title: 'Arah & transportasi', time: '14 menit', category: 'Percakapan', words: [['¿dónde está…?','di mana…?','DON-de es-TA'],['a la derecha','di sebelah kanan','de-RE-cha'],['a la izquierda','di sebelah kiri','ees-KYER-da'],['todo recto','lurus terus','REK-to'],['la estación','stasiun','es-ta-SYON'],['cerca / lejos','dekat / jauh','SER-ka / LE-khos']], grammar: 'Gunakan ¿Dónde está…? untuk menanyakan lokasi. Tambahkan por favor agar terdengar ramah.', example: '¿Dónde está la estación, por favor?\nDi mana stasiun, tolong?', question: 'Apa arti “a la izquierda”?', options: ['Di sebelah kanan','Lurus terus','Di sebelah kiri'], answer: 2 },
-      { unit: '05 · Cerita sehari-hari', title: 'Rutinitas & kata kerja kini', time: '18 menit', category: 'Tata bahasa', words: [['trabajar','bekerja','tra-ba-KHAR'],['estudiar','belajar','es-too-DYAR'],['comer','makan','ko-MER'],['vivir','tinggal/hidup','bee-BEER'],['todos los días','setiap hari','TO-dos los DEE-as'],['por la mañana','di pagi hari','por la ma-NYA-na']], grammar: 'Kata kerja berakhiran -ar/-er/-ir berubah sesuai subjek. Untuk yo: trabajar → trabajo; comer → como; vivir → vivo.', example: 'Trabajo por la mañana y estudio español.\n(Saya bekerja pagi hari dan belajar bahasa Spanyol.)', question: 'Bentuk “yo” dari estudiar adalah…', options: ['estudia','estudio','estudiamos'], answer: 1 }
-    ]
-  },
-  fr: {
-    name: 'Bahasa Prancis', native: 'Français', flag: '🇫🇷', level: 'A1–A2', accent: 'fr',
-    lessons: [
-      { unit: '01 · Fondasi', title: 'Salam & perkenalan', time: '10 menit', category: 'Kosakata', words: [['bonjour','halo / selamat siang','bon-ZHUR'],['bonsoir','selamat malam','bon-SWAR'],['salut','hai (santai)','sa-LU'],['je m’appelle…','nama saya…','zhuh ma-PEL'],['comment tu t’appelles ?','siapa namamu?','ko-MON tu ta-PEL'],['enchanté(e)','senang bertemu','on-shon-TE']], grammar: 'Je m’appelle + nama berarti “nama saya…”. Gunakan vous untuk situasi sopan dan tu untuk teman atau keluarga.', example: '— Bonjour ! Comment vous appelez-vous ?\n— Je m’appelle Léa. Enchantée !', question: 'Apa arti “Je m’appelle Léa”?', options: ['Nama saya Léa','Saya mencari Léa','Saya tinggal bersama Léa'], answer: 0 },
-      { unit: '01 · Fondasi', title: 'Bunyi & alfabet Prancis', time: '13 menit', category: 'Pelafalan', words: [['bonjour','halo','bon-ZHUR'],['merci','terima kasih','mer-SEE'],['ou','bunyi “u”','u'],['u','bibir membulat, bunyi “ü”','ü'],['ch','seperti “sh”','sh'],['eau','seperti “o”','o']], grammar: 'Banyak konsonan akhir tidak dibaca. “Bonjour” berbunyi bon-zhuur; “petit” berbunyi puh-tee. Huruf u berbeda dari ou.', example: 'merci → mer-SEE · français → fron-SEH · eau → o', question: 'Gabungan “eau” biasanya berbunyi…', options: ['ai','o','u'], answer: 1 },
-      { unit: '02 · Percakapan', title: 'Angka, hari & waktu', time: '13 menit', category: 'Kosakata', words: [['un, deux, trois','satu, dua, tiga','œ̃, duh, trwa'],['quatre, cinq','empat, lima','katr, sank'],['aujourd’hui','hari ini','o-zhoor-DWEE'],['demain','besok','duh-MAN'],['lundi','Senin','lœ̃-DEE'],['quelle heure est-il ?','jam berapa?','kel œr eh-TEEL']], grammar: 'Hari dan bulan dalam bahasa Prancis tidak menggunakan huruf kapital. Untuk bertanya waktu: Quelle heure est-il ?', example: '— Quelle heure est-il ?\n— Il est deux heures. (Pukul dua.)', question: 'Apa arti “demain”?', options: ['Kemarin','Besok','Hari ini'], answer: 1 },
-      { unit: '02 · Percakapan', title: 'Pesan makanan', time: '15 menit', category: 'Percakapan', words: [['je voudrais…','saya ingin… (sopan)','zhuh voo-DREH'],['de l’eau','air','duh lo'],['le menu','menu','luh muh-NU'],['l’addition','tagihan','la-dee-SYON'],['s’il vous plaît','tolong','seel voo PLEH'],['c’est délicieux','ini lezat','seh deh-lee-SYUH']], grammar: 'Je voudrais + benda adalah cara sopan memesan. S’il vous plaît berarti “tolong” dan merci berarti “terima kasih”.', example: 'Je voudrais un café et de l’eau, s’il vous plaît.\n(Saya ingin kopi dan air, tolong.)', question: 'Cara sopan mengatakan “saya ingin…” adalah…', options: ['Je suis…','Je voudrais…','J’habite…'], answer: 1 },
-      { unit: '03 · Tata bahasa', title: 'Être & avoir', time: '17 menit', category: 'Tata bahasa', words: [['je suis','saya adalah','zhuh swee'],['tu es','kamu adalah','tü eh'],['il / elle est','dia adalah','eel / el eh'],['j’ai','saya punya / saya berumur','zheh'],['nous sommes','kami adalah','no som'],['fatigué(e)','lelah','fa-tee-GEH']], grammar: 'Être berarti “adalah/berada”; avoir berarti “punya”. Umur memakai avoir: J’ai 20 ans (Saya berumur 20 tahun), bukan “saya adalah 20”.', example: 'Je suis étudiant(e). J’ai 20 ans.\n(Saya pelajar. Umur saya 20 tahun.)', question: 'Kata kerja apa yang digunakan untuk menyatakan umur?', options: ['être','avoir','aller'], answer: 1 },
-      { unit: '04 · Berani bicara', title: 'Arah & transportasi', time: '14 menit', category: 'Percakapan', words: [['où est… ?','di mana…?','u eh'],['à droite','di sebelah kanan','a drwat'],['à gauche','di sebelah kiri','a gosh'],['tout droit','lurus terus','too drwa'],['la gare','stasiun','la gar'],['près / loin','dekat / jauh','preh / lwan']], grammar: 'Gunakan Où est… ? untuk satu tempat dan Où sont… ? untuk beberapa tempat. Merci menutup percakapan dengan sopan.', example: 'Où est la gare, s’il vous plaît ?\nDi mana stasiun, tolong?', question: 'Apa arti “à droite”?', options: ['Di sebelah kanan','Di sebelah kiri','Lurus terus'], answer: 0 },
-      { unit: '05 · Cerita sehari-hari', title: 'Rutinitas & kata kerja kini', time: '18 menit', category: 'Tata bahasa', words: [['travailler','bekerja','tra-va-YEH'],['étudier','belajar','eh-tü-dyeh'],['manger','makan','mon-ZHEH'],['habiter','tinggal','a-bee-TEH'],['tous les jours','setiap hari','too leh zhoor'],['le matin','pagi hari','luh ma-TAN']], grammar: 'Untuk kata kerja reguler -er, hilangkan -er lalu tambahkan -e (je), -es (tu), -e (il/elle), -ons (nous). Contoh: parler → je parle.', example: 'Je travaille le matin et j’étudie le français.\n(Saya bekerja pagi hari dan belajar bahasa Prancis.)', question: 'Bentuk “je” dari parler adalah…', options: ['je parles','je parle','je parlons'], answer: 1 }
-    ]
-  }
+const toast=document.querySelector('#toast');let toastTimer;
+function showToast(t){toast.textContent=t;toast.classList.add('show');clearTimeout(toastTimer);toastTimer=setTimeout(()=>toast.classList.remove('show'),2800)}
+const curriculum={
+ es:{name:'Español',levels:['A1','A2','B1','B2','C1','C2'],units:[
+ {level:'A1',title:'Alfabet & Salam',words:['hola — halo','adiós — selamat tinggal','buenos días — selamat pagi','por favor — tolong','gracias — terima kasih','¿cómo estás? — apa kabar?'],grammar:'Kata kerja ser: soy, eres, es, somos, sois, son.',example:'Hola, soy Ana. Mucho gusto.',quiz:['Apa arti “gracias”?','Terima kasih','Selamat tinggal','Tolong']},
+ {level:'A1',title:'Identitas & Negara',words:['me llamo — nama saya','soy de — saya berasal dari','el nombre — nama','tengo — saya punya','años — tahun umur','vivir — tinggal'],grammar:'Me llamo + nama; Tengo + usia + años.',example:'Me llamo Budi. Tengo veinte años. Soy de Indonesia.',quiz:['Tanya nama dalam bahasa Spanyol','¿Cómo te llamas?','¿Dónde vives?','¿Cuántos años tienes?']},
+ {level:'A1',title:'Angka & Waktu',words:['uno — satu','diez — sepuluh','veinte — dua puluh','hoy — hari ini','mañana — besok','ahora — sekarang'],grammar:'Waktu memakai Es la una / Son las dos.',example:'Son las cinco y media.',quiz:['Jam berapa dalam Spanyol','¿Qué hora es?','¿Qué día es?','¿Dónde estás?']},
+ {level:'A1',title:'Keluarga & Orang',words:['padre — ayah','madre — ibu','hermano — saudara laki-laki','hermana — saudara perempuan','amigo — teman','familia — keluarga'],grammar:'Artículo: el untuk maskulin, la untuk feminin.',example:'Mi hermana se llama Sofía.',quiz:['Apa arti “mi familia”?','Keluargaku','Temanku','Rumahku']},
+ {level:'A1',title:'Makanan & Belanja',words:['el pan — roti','la leche — susu','el café — kopi','quiero — saya ingin','cuesta — harganya','la cuenta — tagihan'],grammar:'Quiero + kata benda atau infinitif.',example:'Quiero un café con leche, por favor.',quiz:['Ungkapan memesan','Quiero','Soy','Estoy']},
+ {level:'A2',title:'Perjalanan & Arah',words:['donde — di mana','derecha — kanan','izquierda — kiri','todo recto — lurus','estación — stasiun','billete — tiket'],grammar:'¿Dónde está...? untuk menanyakan lokasi.',example:'¿Dónde está la estación, por favor?',quiz:['Artinya “a la derecha”','Ke kanan','Ke kiri','Belok kembali']},
+ {level:'A2',title:'Rutinitas Harian',words:['despertarse — bangun','levantarse — berdiri','trabajar — bekerja','cenar — makan malam','acostarse — tidur','todos los días — setiap hari'],grammar:'Kata kerja refleksif memakai me, te, se, nos, os, se.',example:'Me levanto a las siete.',quiz:['Me levanto artinya','Saya bangun','Saya tidur','Saya makan']},
+ {level:'A2',title:'Ser, Estar & Tener',words:['ser — adalah','estar — berada','tener — memiliki','emocionado — bersemangat','cansado — lelah','frío — dingin'],grammar:'Ser identitas, estar kondisi/lokasi, tener kepemilikan dan rasa.',example:'Estoy cansado pero tengo sueño.',quiz:['Ser digunakan untuk','Identitas','Lokasi sementara','Emosi sementara']},
+ {level:'A2',title:'Pretérit & Imperfecto',words:['ayer — kemarin','fui — saya pergi/adalah','era — dulu adalah','hablé — saya berbicara','veía — saya dulu melihat','comía — saya dulu makan'],grammar:'Pretérito untuk kejadian selesai; imperfecto untuk kebiasaan/deskripsi.',example:'Ayer fui al cine; siempre iba los domingos.',quiz:['Ayer menunjukkan waktu','Selesai kemarin','Sedang berlangsung sekarang','Belum terjadi']},
+ {level:'B1',title:'Gambaran Masa Depan',words:['ir a — akan','mañana — besok','prometer — berjanji','posible — mungkin','probable — kemungkinan','viajaré — saya akan bepergian'],grammar:'Ir a + infinitivo digunakan untuk rencana dekat.',example:'Voy a estudiar español mañana.',quiz:['Voy a viajar artinya','Saya akan bepergian','Saya bepergian kemarin','Saya tidak bepergian']},
+ {level:'B1',title:'Perasaan & Pendapat',words:['creo que — saya percaya','opino — saya berpendapat','me parece — menurut saya','me alegra — saya senang','prefiero — saya lebih suka','aunque — meskipun'],grammar:'Creer/opinar yang positif memakai indicativo; keraguan memakai subjuntivo.',example:'Creo que es una buena idea.',quiz:['Frase memberi pendapat','Me parece que','Porque','Desde']},
+ {level:'B1',title:'Subjuntivo Dasar',words:['espero que — saya harap','quiera — ingin (subj.)','pueda — bisa (subj.)','duda — keraguan','ojalá — mudah-mudahan','necesito que — saya perlu'],grammar:'Subjuntivo muncul setelah harapan, keinginan, keraguan dan emosinya.',example:'Espero que tengas un buen día.',quiz:['Setelah espero que dipakai','Subjuntivo','Infinitivo sempurna','Tidak ada perubahan']},
+ {level:'B1',title:'Kesehatan & Darurat',words:['dolor — rasa sakit','me duele — saya merasakan sakit','farmacia — apotek','cita — janji','médico — dokter','emergencia — keadaan darurat'],grammar:'Me duele + singular; Me duelen + plural.',example:'Me duele la cabeza.',quiz:['Me duele la cabeza artinya','Saya sakit kepala','Saya lapar','Saya demam']},
+ {level:'B2',title:'Kata Penghubung Lanjutan',words:['sin embargo — namun','por lo tanto — oleh karena itu','aunque — meskipun','en cambio — sebaliknya','así que — jadi','no obstante — walaupun begitu'],grammar:'Gunakan kata penghubung untuk argumen yang jelas dan koheren.',example:'Estudié mucho; sin embargo, el examen fue difícil.',quiz:['Sin embargo menunjukkan','Kontras','Urutan','Alasan']},
+ {level:'B2',title:'Suara Pasif & Se Impersonal',words:['se habla — digunakan/berbicara','fue construido — dibangun','pasivo — pasif','se venden — dijual','se puede — bisa','por — oleh'],grammar:'Pasif dengan ser + participio atau se impersonal.',example:'Se habla español en muchos países.',quiz:['Se habla español artinya','Bahasa Spanyol digunakan','Saya belajar Spanyol','Spanyol hanya lisan']},
+ {level:'B2',title:'Subjuntivo Lanjutan',words:['hubiera — jika dulu','aunque fuera — meski','cuando termine — setelah selesai','es posible que — mungkin','ojalá hubiera — mudah-mudahan dulu','hay que — harus'],grammar:'Perfect subjunctive: haya/hayas/haya/hayamos/hayáis/hayan + participio.',example:'Ojalá haya llegado a tiempo.',quiz:['Subjuntivo sempurna membahas','Situasi masa lalu hipotesis','Waktu sekarang pasti','Hanya kata benda']},
+ {level:'C1',title:'Argumen Akademik',words:['la tesis — tesis','evidencia — bukti','afirma — menyatakan','se estima — diperkirakan','desde mi punto — dari sudut pandang','por consiguiente — oleh sebab itu'],grammar:'Gunakan struktur nominalisasi untuk tulisan formal.',example:'La evidencia sugiere que la medida ha sido efectiva.',quiz:['Tujuan teks akademik','Menyusun argumen berbasis bukti','Menulis puisi','Berbagi gosip']},
+ {level:'C1',title:'Gaya Kebahasaan',words:['tono — nada','registro — register','matiz — nuansa','dicho — ungkapan','jerga — jargon','metáfora — metafora'],grammar:'Variasi register menentukan formalitas, jarak, dan hubungan sosial.',example:'Podría usted considerarlo — vs — ¿Puedes verlo?',quiz:['Register formal cocok untuk','Situasi resmi','Percakapan tidur','Obrolan teman dekat']},
+ {level:'C2',title:'Analisis Sastra',words:['narrador — narator','enunciador — penyampai','intertextualidad — intertekstualitas','ironía — ironi','polisemia — makna ganda','crítica — kritik'],grammar:'Analisis makna melalui narasi, konteks, dan bentuk bahasa.',example:'La ironía revela una crítica implícita a la sociedad.',quiz':['Ironi dalam teks digunakan untuk','Mengungkap kritik tersirat','Menambah kosakata acak','Menghilangkan makna']}
+ ]},
+ fr:{name:'Français',levels:['A1','A2','B1','B2','C1','C2'],units:[
+ {level:'A1',title:'Alfabet & Salam',words:['bonjour — halo','bonsoir — selamat malam','au revoir — selamat tinggal','merci — terima kasih','s’il vous plaît — tolong','ça va ? — apa kabar?'],grammar:'Tu informal, vous formal/resmi.',example:'Bonjour, je m’appelle Lina.',quiz:['Apa arti merci?','Terima kasih','Selamat tinggal','Tolong']},
+ {level:'A1',title:'Identitas & Negara',words:['je suis — saya adalah','je viens de — saya dari','habiter — tinggal','nom — nama','âge — usia','monsieur/madame'],grammar:'Hidup di: J’habite à + kota.',example:'Je suis indonésien(e). J’habite à Jakarta.',quiz:['Je m’appelle berarti','Nama saya','Saya tinggal','Saya berasal']},
+ {level:'A1',title:'Angka & Waktu',words:['un — satu','dix — sepuluh','vingt — dua puluh','aujourd’hui — hari ini','demain — besok','maintenant — sekarang'],grammar:'Quelle heure est-il ? untuk menanyakan jam.',example:'Il est deux heures et demie.',quiz:['Quelle heure est-il?','Jam berapa?','Hari apa?','Siapa namamu?']},
+ {level:'A1',title:'Keluarga & Orang',words:['père — ayah','mère — ibu','frère — saudara laki-laki','sœur — saudara perempuan','ami — teman','famille — keluarga'],grammar:'Mon/ma/mes sesuai kepemilikan dan jenis kata.',example:'Ma sœur s’appelle Julie.',quiz:['Ma sœur berarti','Saudara perempuanku','Ibuku','Temanku']},
+ {level:'A1',title:'Makanan & Belanja',words:['pain — roti','lait — susu','café — kopi','je voudrais — saya ingin','prix — harga','addition — tagihan'],grammar:'Je voudrais + kata benda adalah pemesanan sopan.',example:'Je voudrais un café, s’il vous plaît.',quiz:['Je voudrais bersifat','Sopan','Kasar','Past tense']},
+ {level:'A2',title:'Arah & Transportasi',words:['où — di mana','droite — kanan','gauche — kiri','tout droit — lurus','gare — stasiun','billet — tiket'],grammar:'Où est + benda tunggal.',example:'Où est la gare, s’il vous plaît?',quiz:['À gauche berarti','Di kiri','Di kanan','Di depan']},
+ {level:'A2',title:'Rutinitas Harian',words:['se réveiller — bangun','se lever — berdiri','travailler — bekerja','dîner — makan malam','se coucher — tidur','chaque jour — tiap hari'],grammar:'Verba kata kerja refleksif mengubah kata ganti sesuai subjek.',example:'Je me lève à sept heures.',quiz:['Je me lève artinya','Saya bangun','Saya tidur','Saya bekerja']},
+ {level:'A2',title:'Être, Avoir & Aller',words:['être — adalah','avoir — memiliki','aller — pergi','suis — saya adalah','ai — saya punya','vais — saya pergi'],grammar:'Umur memakai avoir: J’ai 20 ans.',example:'Je suis fatigué. J’ai vingt ans.',quiz:['Umur ditanyakan dengan','avoir','être','aller']},
+ {level:'A2',title:'Passé composé',words:['hier — kemarin','j’ai mangé — saya makan','suis allé(e) — saya pergi','passé — lampau','avoir — memiliki','être — adalah'],grammar:'Passé composé: avoir/être + participle passé.',example:'Hier, j’ai travaillé jusqu’à midi.',quiz:['Hier biasanya terhubung dengan','Masa lampau','Masa depan','Subjuntif']},
+ {level:'B1',title:'Futur & Rencana',words:['demain — besok','aller — pergi','ferai — saya akan lakukan','pense — berpikir','peut-être — mungkin','je vais — saya akan'],grammar:'Futur proche: aller konjugasi + infinitif.',example:'Je vais prendre le train demain.',quiz:['Je vais voyager artinya','Saya akan bepergian','Saya bepergian kemarin','Saya tidak bepergian']},
+ {level:'B1',title:'Pendapat & Emosi',words:['je pense que — saya pikir','je crois que — saya percaya','à mon avis — menurut saya','je suis triste — saya sedih','heureusement — untungnya','malheureusement — sayangnya'],grammar:'Pendapat positif sering memakai indicatif.',example:'À mon avis, ce film est intéressant.',quiz:['À mon avis artinya','Menurut pendapat saya','Di rumah saya','Dengan teman saya']},
+ {level:'B1',title:'Subjonctif Dasar',words:['il faut que — perlu bahwa','je veux que — saya ingin','il est possible que — mungkin','que — bahwa','partir — pergi','fasse — lakukan'],grammar:'Subjonctif setelah keinginan, keharusan, keraguan dan emosi.',example:'Il faut que tu viennes.',quiz:['Il faut que memakai','Subjonctif','Future','Conditional saja']},
+ {level:'B1',title:'Kesehatan & Darurat',words:['mal — sakit','douleur — rasa sakit','pharmacie — apotek','rendez-vous — janji','médecin — dokter','urgence — darurat'],grammar:'J’ai mal à + anggota tubuh.',example:'J’ai mal à la tête.',quiz:['J’ai mal à la tête artinya','Sakit kepala','Sakit kaki','Sakit perut']},
+ {level:'B2',title:'Teks Argumentatif',words:['cependant — namun','donc — jadi','en revanche — sebaliknya','par conséquent — akibatnya','thèse — tesis','preuve — bukti'],grammar:'Susun tesis, argumen, contoh, dan kesimpulan.',example:'Cette mesure est efficace; par conséquent, elle devrait être prolongée.',quiz:['Par conséquent berarti','Akibatnya','Walaupun','Meskipun']},
+ {level:'B2',title:'Kalimat Pasif & Pronominal',words:['est construit — dibangun','se vend — dijual','par — oleh','cela se peut — mungkin','a été — telah','passive — pasif'],grammar:'Kalimat pasif: être + participe passé.',example:'Ce pont a été construit en 1960.',quiz:['Ce pont a été construit artinya','Jembatan itu dibangun','Jembatan itu dihancurkan','Jembatan itu akan dibangun']},
+ {level:'B2',title:'Subjonctif & Kondisional',words:['bien que — meskipun','avant que — sebelum','pour que — agar','aurais — saya akan','si j’avais — jika saya punya','fût — bentuk formal'],grammar:'Si + imperfect; main clause + conditionnel.',example:'Si j’avais plus de temps, je voyagerais.',quiz:['Si j’avais memakai','Imparfait','Passé composé saja','Futur']},
+ {level:'C1',title:'Penulisan Akademik',words:['analyse — analisis','problématique — persoalan pokok','enjeu — kepentingan','démontrer — mendemonstrasikan','par ailleurs — selain itu','néanmoins — meskipun demikian'],grammar:'Gunakan nominalisasi dan penghubung formal untuk argumentasi tertulis.',example:'La problématique centrale consiste à évaluer les effets sociaux.',quiz:['Par ailleurs berfungsi untuk','Menambah sudut pandang','Mengakhiri kalimat','Menunjukkan nama']},
+ {level:'C1',title:'Register & Nuansa',words:['registre — register','langue soutenue — bahasa resmi','familier — santai','nuance — nuansa','jargon — jargon','interlocuteur — lawan bicara'],grammar:'Pilih register sesuai audiens, konteks, hubungan, dan tujuan.',example:'Pourriez-vous avoir l’obligeance de…',quiz:['Register soutenu cocok untuk','Situasi formal','Obrolan tertutup','Pesan kasual']},
+ {level:'C2',title:'Analisis Sastra',words:['narrateur — narator','énonciateur — penyampai','intertextualité — intertekstualitas','ironie — ironi','ambiguïté — ambiguitas','réception — penerimaan'],grammar:'Analisis bentuk, suara naratif, konteks budaya, dan makna implisit.',example:'L’ironie du narrateur dénonce les contradictions sociales.',quiz:['Ambiguïté adalah','Makna ganda','Makna tunggal','Kesalahan fonetik']}
+ ]}
 };
-
-let activeLanguage = 'es';
-let activeCategory = 'Semua';
-let searchTerm = '';
-let activeLesson = null;
-let quizAnswered = false;
-const completed = readStore('lingo-orbit-completed', []);
-
-function addMaterialsStyles() {
-  if (document.querySelector('#materialsStyles')) return;
-  const link = document.createElement('link');
-  link.id = 'materialsStyles';
-  link.rel = 'stylesheet';
-  link.href = 'materials.css';
-  document.head.append(link);
-}
-
-function addMaterialsNavigation() {
-  const nav = document.querySelector('.main-nav');
-  if (!nav || nav.querySelector('[href="#materi"]')) return;
-  const link = document.createElement('a');
-  link.className = 'nav-link';
-  link.href = '#materi';
-  link.innerHTML = '<span class="nav-icon">✎</span>Materi belajar';
-  nav.append(link);
-}
-
-function insertMaterials() {
-  if (document.querySelector('#materi')) return;
-  const footer = document.querySelector('.footer');
-  if (!footer) return;
-  const section = document.createElement('section');
-  section.className = 'materials-section';
-  section.id = 'materi';
-  section.innerHTML = `
-    <div class="materials-heading"><div><p class="eyebrow">KELAS LENGKAP · DARI DASAR SAMPAI PRAKTIS</p><h2>Ruang materi <span>✦</span></h2><p class="materials-intro">Pelajari kosakata, pelafalan, tata bahasa, dan percakapan nyata—selangkah demi selangkah.</p></div><div class="material-level"><span>JALUR BELAJAR</span><strong>Dasar → Menengah</strong></div></div>
-    <div class="materials-toolbar"><div class="language-switch" role="tablist" aria-label="Pilih bahasa"><button class="language-tab selected" data-language="es" role="tab" aria-selected="true">🇪🇸 <span>Español</span></button><button class="language-tab" data-language="fr" role="tab" aria-selected="false">🇫🇷 <span>Français</span></button></div><label class="lesson-search"><span>⌕</span><input id="lessonSearch" type="search" placeholder="Cari materi…" aria-label="Cari materi"></label></div>
-    <div class="material-filters" aria-label="Filter topik">${['Semua','Kosakata','Pelafalan','Tata bahasa','Percakapan'].map((name, i) => `<button class="filter-chip${i === 0 ? ' selected' : ''}" data-category="${name}">${name}</button>`).join('')}</div>
-    <div class="curriculum-summary"><div><span class="curriculum-flag">🇪🇸</span><span><strong id="curriculumName">Bahasa Spanyol</strong><small id="curriculumDetail">6 pelajaran · A1–A2</small></span></div><div class="curriculum-progress"><span><b id="completedCount">0</b> / 6 selesai</span><div class="curriculum-track"><i id="curriculumBar"></i></div></div></div>
-    <div class="lesson-grid" id="lessonGrid"></div>
-    <div class="materials-note"><span>✧</span><p><strong>Tips belajar:</strong> ucapkan setiap kata dengan lantang, coba ingat tanpa melihat terjemahan, lalu jawab kuis untuk menyimpan progress di perangkat ini.</p></div>`;
-  footer.before(section);
-  const dialog = document.createElement('dialog');
-  dialog.className = 'study-dialog';
-  dialog.id = 'studyDialog';
-  dialog.setAttribute('aria-labelledby', 'studyTitle');
-  dialog.innerHTML = '<button class="study-close" type="button" aria-label="Tutup">×</button><div id="studyContent"></div>';
-  document.body.append(dialog);
-}
-
-function renderLessons() {
-  const track = curriculum[activeLanguage];
-  const grid = document.querySelector('#lessonGrid');
-  if (!grid) return;
-  const filtered = track.lessons.map((lesson, index) => ({ lesson, index })).filter(({ lesson }) => {
-    const matchesCategory = activeCategory === 'Semua' || lesson.category === activeCategory;
-    const haystack = `${lesson.title} ${lesson.unit} ${lesson.category} ${lesson.words.map(word => word.join(' ')).join(' ')}`.toLowerCase();
-    return matchesCategory && haystack.includes(searchTerm.toLowerCase());
-  });
-  document.querySelector('#curriculumName').textContent = track.name;
-  document.querySelector('#curriculumDetail').textContent = `${track.lessons.length} pelajaran · ${track.level}`;
-  document.querySelector('.curriculum-flag').textContent = track.flag;
-  const count = track.lessons.filter((_, index) => completed.includes(`${activeLanguage}-${index}`)).length;
-  document.querySelector('#completedCount').textContent = count;
-  document.querySelector('.curriculum-progress > span').innerHTML = `<b id="completedCount">${count}</b> / ${track.lessons.length} selesai`;
-  document.querySelector('#curriculumBar').style.width = `${count / track.lessons.length * 100}%`;
-  grid.innerHTML = filtered.length ? filtered.map(({ lesson, index }) => {
-    const isComplete = completed.includes(`${activeLanguage}-${index}`);
-    return `<article class="material-card ${track.accent}${isComplete ? ' is-complete' : ''}"><div class="material-card-top"><span class="material-unit">${lesson.unit}</span><span class="material-duration">◷ ${lesson.time}</span></div><div class="material-card-icon">${lesson.category === 'Tata bahasa' ? '⌘' : lesson.category === 'Percakapan' ? '☏' : lesson.category === 'Pelafalan' ? '♫' : 'Aa'}</div><h3>${lesson.title}</h3><div class="material-card-meta"><span>${lesson.category}</span><span>${isComplete ? '✓ Selesai' : 'Pelajaran ' + String(index + 1).padStart(2, '0')}</span></div><button class="open-material" data-index="${index}">${isComplete ? 'Ulangi materi' : 'Mulai belajar'} <span>→</span></button></article>`;
-  }).join('') : '<div class="materials-empty">Materi tidak ditemukan. Coba kata kunci atau topik lain.</div>';
-  grid.querySelectorAll('.open-material').forEach(button => button.addEventListener('click', () => openStudy(Number(button.dataset.index))));
-}
-
-function openStudy(index) {
-  activeLesson = { language: activeLanguage, index, lesson: curriculum[activeLanguage].lessons[index] };
-  quizAnswered = false;
-  renderStudy();
-  document.querySelector('#studyDialog').showModal();
-}
-
-function renderStudy(showQuiz = false) {
-  const { language, index, lesson } = activeLesson;
-  const track = curriculum[language];
-  const content = document.querySelector('#studyContent');
-  content.innerHTML = `<div class="study-kicker">${track.flag} ${track.name} <span>·</span> ${lesson.unit} <span>·</span> ${lesson.time}</div><h2 id="studyTitle">${lesson.title}</h2><p class="study-lead">Pelajari materi di bawah, ucapkan contohnya, lalu jawab satu pertanyaan singkat.</p><div class="study-block"><div class="study-block-title"><span>01</span><div><strong>Kosakata & pelafalan</strong><small>Tekan 🔊 untuk berlatih mandiri</small></div></div><div class="vocabulary-list">${lesson.words.map(([word, meaning, sound]) => `<div class="vocabulary-row"><strong>${word}</strong><span>${meaning}</span><em>${sound}</em><button class="speak-word" type="button" aria-label="Dengar ${word}" data-word="${word}">🔊</button></div>`).join('')}</div></div><div class="study-block grammar-block"><div class="study-block-title"><span>02</span><div><strong>Pola penting</strong><small>${lesson.category}</small></div></div><p>${lesson.grammar}</p><pre class="study-example">${lesson.example}</pre></div>${showQuiz ? renderQuiz(lesson, index) : '<button class="begin-quiz" id="beginQuiz">Saya siap kuis <span>→</span></button>'}`;
-  content.querySelectorAll('.speak-word').forEach(button => button.addEventListener('click', () => speak(button.dataset.word, language)));
-  content.querySelector('#beginQuiz')?.addEventListener('click', () => renderStudy(true));
-  content.querySelectorAll('[name="lesson-answer"]').forEach(input => input.addEventListener('change', () => checkAnswer(Number(input.value))));
-  content.querySelector('#nextLesson')?.addEventListener('click', () => {
-    document.querySelector('#studyDialog').close();
-    renderLessons();
-    showToast('Pelajaran selesai! Progress belajarmu sudah tersimpan. ✨');
-  });
-}
-
-function renderQuiz(lesson, index) {
-  const alreadyDone = completed.includes(`${activeLanguage}-${index}`);
-  return `<div class="study-block quiz-block"><div class="study-block-title"><span>03</span><div><strong>Cek pemahaman</strong><small>${alreadyDone ? 'Ulangi kapan saja untuk mengingat' : 'Jawab dengan memilih satu pilihan'}</small></div></div><p class="quiz-question">${lesson.question}</p><div class="quiz-options">${lesson.options.map((option, i) => `<label class="quiz-option"><input type="radio" name="lesson-answer" value="${i}"><span>${option}</span></label>`).join('')}</div><div class="quiz-feedback" id="quizFeedback" aria-live="polite"></div><button class="begin-quiz next-lesson" id="nextLesson" hidden>${alreadyDone ? 'Kembali ke materi' : 'Simpan & selesai'} <span>✓</span></button></div>`;
-}
-
-function checkAnswer(choice) {
-  if (quizAnswered) return;
-  const { language, index, lesson } = activeLesson;
-  const feedback = document.querySelector('#quizFeedback');
-  const next = document.querySelector('#nextLesson');
-  if (choice === lesson.answer) {
-    quizAnswered = true;
-    const key = `${language}-${index}`;
-    if (!completed.includes(key)) {
-      completed.push(key);
-      writeStore('lingo-orbit-completed', completed);
-    }
-    feedback.className = 'quiz-feedback correct';
-    feedback.textContent = `¡Excelente! / Excellent ! Jawaban benar: ${lesson.options[lesson.answer]}. Progress tersimpan.`;
-    next.hidden = false;
-  } else {
-    feedback.className = 'quiz-feedback incorrect';
-    feedback.textContent = 'Belum tepat. Tinjau kembali pola dan kosakata, lalu coba lagi.';
-    document.querySelectorAll('[name="lesson-answer"]').forEach(input => { if (Number(input.value) === choice) input.checked = false; });
-  }
-}
-
-function speak(word, language) {
-  if (!('speechSynthesis' in window)) {
-    showToast('Audio tidak didukung browser ini. Gunakan panduan pelafalan yang tertulis.');
-    return;
-  }
-  window.speechSynthesis.cancel();
-  const utterance = new SpeechSynthesisUtterance(word);
-  utterance.lang = language === 'es' ? 'es-ES' : 'fr-FR';
-  utterance.rate = 0.82;
-  window.speechSynthesis.speak(utterance);
-}
-
-function initMaterials() {
-  addMaterialsStyles();
-  addMaterialsNavigation();
-  insertMaterials();
-  renderLessons();
-  document.querySelectorAll('.language-tab').forEach(button => button.addEventListener('click', () => {
-    activeLanguage = button.dataset.language;
-    document.querySelectorAll('.language-tab').forEach(tab => {
-      const selected = tab === button;
-      tab.classList.toggle('selected', selected);
-      tab.setAttribute('aria-selected', String(selected));
-    });
-    renderLessons();
-  }));
-  document.querySelectorAll('.filter-chip').forEach(button => button.addEventListener('click', () => {
-    activeCategory = button.dataset.category;
-    document.querySelectorAll('.filter-chip').forEach(chip => chip.classList.toggle('selected', chip === button));
-    renderLessons();
-  }));
-  document.querySelector('#lessonSearch').addEventListener('input', event => {
-    searchTerm = event.target.value.trim();
-    renderLessons();
-  });
-  document.querySelector('.study-close').addEventListener('click', () => document.querySelector('#studyDialog').close());
-  document.querySelector('#studyDialog').addEventListener('click', event => {
-    if (event.target === event.currentTarget) event.currentTarget.close();
-  });
-}
-
-const themeToggle = document.querySelector('#themeToggle');
-function setTheme(sakura) {
-  document.body.classList.toggle('sakura-theme', sakura);
-  if (themeToggle) themeToggle.innerHTML = `${sakura ? '🌌' : '🌸'}<span class="theme-label">Tema ${sakura ? 'Luar Angkasa' : 'Sakura'}</span>`;
-  try { localStorage.setItem('lingo-orbit-theme', sakura ? 'sakura' : 'space'); } catch { /* Storage may be disabled. */ }
-}
-let savedTheme = 'space';
-try { savedTheme = localStorage.getItem('lingo-orbit-theme') || 'space'; } catch { /* Storage may be disabled. */ }
-setTheme(savedTheme === 'sakura');
-themeToggle?.addEventListener('click', () => setTheme(!document.body.classList.contains('sakura-theme')));
-
-function openLesson(title, text = 'Pelajaranmu sudah siap. Ayo lanjutkan perjalanan bahasamu!') {
-  const dialog = document.querySelector('#lessonDialog');
-  if (!dialog) return showToast(`${title} — ${text}`);
-  document.querySelector('#dialogTitle').textContent = title;
-  document.querySelector('#dialogText').textContent = text;
-  dialog.showModal();
-}
-
-document.querySelector('#continueLesson')?.addEventListener('click', () => openLesson('¡Hola! Percakapan sehari-hari', '🇪🇸 Spanyol · Pelajaran 4 dari 8 · sekitar 12 menit. ¡Vamos!'));
-document.querySelectorAll('.course-button').forEach(button => button.addEventListener('click', () => {
-  const language = button.dataset.course;
-  const track = language === 'Spanyol' ? 'es' : 'fr';
-  activeLanguage = track;
-  document.querySelectorAll('.language-tab').forEach(tab => {
-    tab.classList.toggle('selected', tab.dataset.language === track);
-    tab.setAttribute('aria-selected', String(tab.dataset.language === track));
-  });
-  activeCategory = 'Semua';
-  document.querySelectorAll('.filter-chip').forEach(chip => chip.classList.toggle('selected', chip.dataset.category === 'Semua'));
-  renderLessons();
-  document.querySelector('#materi')?.scrollIntoView({ behavior: 'smooth' });
-  showToast(`Kurikulum ${curriculum[track].name} siap dipelajari. Pilih satu materi untuk mulai!`);
-}));
-document.querySelectorAll('.lesson-item').forEach(item => item.addEventListener('click', () => {
-  if (item.classList.contains('completed')) return showToast(`Hebat! “${item.dataset.lesson}” sudah selesai. Coba ulangi untuk mengingat lebih baik.`);
-  openLesson(item.dataset.lesson, 'Latihan singkat untuk menjaga streak-mu tetap menyala. Siap mendapatkan XP hari ini?');
-}));
-document.querySelector('#dialogClose')?.addEventListener('click', () => document.querySelector('#lessonDialog').close());
-document.querySelector('#dialogCancel')?.addEventListener('click', () => document.querySelector('#lessonDialog').close());
-document.querySelector('#dialogStart')?.addEventListener('click', () => {
-  const title = document.querySelector('#dialogTitle').textContent;
-  document.querySelector('#lessonDialog').close();
-  showToast(`¡Muy bien! Pelajaran “${title}” dimulai. Semangat belajar!`);
-});
-document.querySelector('#dailyGoal')?.addEventListener('click', () => showToast('Target harianmu: 20 menit belajar. Kamu pasti bisa!'));
-document.querySelector('#periodButton')?.addEventListener('click', event => {
-  const button = event.currentTarget;
-  const periods = ['Minggu ini', 'Bulan ini', 'Tahun ini'];
-  const next = (periods.indexOf(button.firstChild.textContent.trim()) + 1) % periods.length;
-  button.firstChild.textContent = periods[next] + ' ';
-  showToast(`Menampilkan ringkasan ${periods[next].toLowerCase()}.`);
-});
-document.querySelector('#allCourses')?.addEventListener('click', event => {
-  event.preventDefault();
-  document.querySelector('#materi')?.scrollIntoView({ behavior: 'smooth' });
-});
-document.querySelector('.tiny-add')?.addEventListener('click', () => showToast('Bahasa baru segera hadir! Untuk sekarang, selamat menjelajahi Spanyol dan Prancis.'));
-document.querySelector('#profileButton')?.addEventListener('click', () => showToast('Profil Alexandra Putri · Penjelajah bahasa · 1.840 XP'));
-document.querySelector('#menuButton')?.addEventListener('click', () => document.querySelector('#sidebar').classList.toggle('open'));
-document.querySelectorAll('.nav-link').forEach(link => link.addEventListener('click', () => {
-  document.querySelectorAll('.nav-link').forEach(item => item.classList.remove('active'));
-  link.classList.add('active');
-  document.querySelector('#sidebar')?.classList.remove('open');
-}));
-document.querySelector('.notification')?.addEventListener('click', () => showToast('Kamu sudah membaca semua notifikasi. Tetap semangat belajar!'));
-document.querySelector('.top-avatar')?.addEventListener('click', () => showToast('Profil Alexandra Putri · Penjelajah bahasa'));
-
-initMaterials();
+let lang='es',level='A1',query='',completed=JSON.parse(localStorage.getItem('lo-complete')||'[]');
+function openLessonData(unit){const d=lang==='es'?curriculum.es:curriculum.fr;const title=d.units.find(u=>u.title===unit)?.title||unit;const u=d.units.find(x=>x.title===title);if(!u)return;const id=lang+'-'+u.title;document.querySelector('#dialogTitle').textContent=u.title;document.querySelector('#dialogText').innerHTML=`<div class="lesson-detail"><b>${u.level} · ${d.name}</b><h3>Kosakata</h3><div class="word-list">${u.words.map(w=>`<span>${w}</span>`).join('')}</div><h3>Grammar / Tata bahasa</h3><p>${u.grammar}</p><h3>Contoh</h3><blockquote>${u.example}</blockquote><h3>Latihan</h3><p>${u.quiz[0]}</p><button class="quiz-answer" data-answer="${u.quiz[1]}">${u.quiz[1]}</button><button class="quiz-answer" data-answer="${u.quiz[2]}">${u.quiz[2]}</button><button class="quiz-answer" data-answer="${u.quiz[3]}">${u.quiz[3]}</button></div>`;document.querySelector('#lessonDialog').showModal();document.querySelectorAll('.quiz-answer').forEach(b=>b.onclick=()=>{const ok=b.dataset.answer===u.quiz[1];b.classList.add(ok?'correct-answer':'wrong-answer');if(ok&&!completed.includes(id)){completed.push(id);localStorage.setItem('lo-complete',JSON.stringify(completed));renderCurriculum();showToast('Kuis benar! +20 XP tersimpan.')}})}
+function renderCurriculum(){const d=lang==='es'?curriculum.es:curriculum.fr;const list=d.units.filter(u=>(level==='Semua'||u.level===level)&&(`${u.title} ${u.words.join(' ')} ${u.grammar}`.toLowerCase().includes(query)));const grid=document.querySelector('#lessonGrid');grid.innerHTML=list.map(u=>{const done=completed.includes(lang+'-'+u.title);return `<article class="material-card${done?' done':''}"><div class="material-card-top"><span>${u.level}</span><span>${done?'✓ selesai':'◷ 12 menit'}</span></div><h3>${u.title}</h3><p>${u.grammar}</p><div class="word-preview">${u.words.slice(0,3).join(' · ')}</div><button class="open-material" data-title="${u.title}">${done?'Ulangi materi':'Pelajari sekarang'} →</button></article>`}).join('')||'<div class="empty-material">Tidak ada materi yang cocok.</div>';grid.querySelectorAll('.open-material').forEach(b=>b.onclick=()=>openLessonData(b.dataset.title));document.querySelector('#lessonCount').textContent=list.length+' pelajaran';const pct=Math.round(completed.filter(x=>x.startsWith(lang+'-')).length/d.units.length*100);document.querySelector('#courseProgress').style.width=pct+'%';document.querySelector('#progressText').textContent=pct+'%';}
+function initSuperCurriculum(){const old=document.querySelector('#materi');if(!old)return;if(!document.querySelector('#superLessonStyles')){const s=document.createElement('link');s.id='superLessonStyles';s.rel='stylesheet';s.href='curriculum.css';document.head.append(s)}old.innerHTML=`<div class="curriculum-heading"><div><p>PERPUSTAKAAN BELAJAR</p><h2>Materi super lengkap</h2><span>Spanyol & Prancis · A1 sampai C2</span></div><button id="randomLesson">Belajar acak ✦</button></div><div class="curriculum-toolbar"><div class="curriculum-languages"><button class="curriculum-lang active" data-lang="es">🇪🇸 Español</button><button class="curriculum-lang" data-lang="fr">🇫🇷 Français</button></div><label class="curriculum-search">⌕ <input id="curriculumQuery" placeholder="Cari kosakata atau tata bahasa…"></label></div><div class="level-filter">${['Semua','A1','A2','B1','B2','C1','C2'].map((l,i)=>`<button class="${i===0?'active':''}" data-level="${l}">${l}</button>`).join('')}</div><div class="curriculum-meta"><strong id="lessonCount"></strong><div><span id="progressText"></span><i><b id="courseProgress"></b></i></div></div><div class="lesson-grid" id="lessonGrid"></div>`;renderCurriculum();document.querySelectorAll('.curriculum-lang').forEach(b=>b.onclick=()=>{lang=b.dataset.lang;document.querySelectorAll('.curriculum-lang').forEach(x=>x.classList.toggle('active',x===b));renderCurriculum()});document.querySelectorAll('.level-filter button').forEach(b=>b.onclick=()=>{level=b.dataset.level;document.querySelectorAll('.level-filter button').forEach(x=>x.classList.toggle('active',x===b));renderCurriculum()});document.querySelector('#curriculumQuery').oninput=e=>{query=e.target.value.toLowerCase();renderCurriculum()};document.querySelector('#randomLesson').onclick=()=>{const d=lang==='es'?curriculum.es:curriculum.fr;const u=d.units[Math.floor(Math.random()*d.units.length)];openLessonData(u.title)}}
+const themeToggle=document.querySelector('#themeToggle');function setTheme(s){document.body.classList.toggle('sakura-theme',s);themeToggle.innerHTML=(s?'🌌':'🌸')+`<span class="theme-label">Tema ${s?'Luar Angkasa':'Sakura'}</span>`;localStorage.setItem('lingo-theme',s?'sakura':'space')}setTheme(localStorage.getItem('lingo-theme')==='sakura');themeToggle.onclick=()=>setTheme(!document.body.classList.contains('sakura-theme'));document.querySelector('#dialogClose').onclick=()=>document.querySelector('#lessonDialog').close();document.querySelector('#dialogCancel').onclick=()=>document.querySelector('#lessonDialog').close();document.querySelector('#menuButton')?.addEventListener('click',()=>document.querySelector('#sidebar').classList.toggle('open'));document.querySelectorAll('.nav-link').forEach(a=>a.onclick=()=>{document.querySelectorAll('.nav-link').forEach(x=>x.classList.remove('active'));a.classList.add('active');document.querySelector('#sidebar').classList.remove('open')});document.querySelector('#dailyGoal')?.addEventListener('click',()=>showToast('Target harian: 20 menit belajar.'));document.querySelector('.notification')?.addEventListener('click',()=>showToast('Tidak ada notifikasi baru.'));document.querySelector('#continueLesson')?.addEventListener('click',()=>document.querySelector('#materi').scrollIntoView({behavior:'smooth'}));initSuperCurriculum();
